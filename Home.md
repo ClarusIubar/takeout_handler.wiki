@@ -1,1 +1,28 @@
-Welcome to the takeout_handler wiki!
+# takeout_handler Wiki
+
+ChatGPT / Gemini Takeout(데이터 내보내기)을 Obsidian 호환 마크다운으로 변환하는 통합 파이프라인입니다.
+벤더별 원본 export 형식은 완전히 다르지만, 코드펜스 안전장치·frontmatter 조립·callout
+포맷 같은 공통 로직은 `common/`에 모아서 두 벤더가 공유합니다.
+
+정본 소스는 저장소 루트의 [README.md](https://github.com/ClarusIubar/takeout_handler/blob/main/README.md)이며,
+이 위키는 그 내용을 목적별로 나눠 읽기 쉽게 정리한 프로젝션입니다. 최신 세부사항이 필요하면
+항상 README와 코드를 기준으로 확인하세요.
+
+## 시작하기
+
+- [Getting Started](Getting-Started.md) — data/ 폴더 배치, `run.py` 실행, `--input`/`--publish`
+- [Configuration](Configuration.md) — `config.json` 3경로 설정, CLI 오버라이드 우선순위, 종료 코드
+- [Output Format](Output-Format.md) — 생성되는 마크다운 구조, turn 메타데이터 HTML 주석
+- [Architecture](Architecture.md) — `common/`/`vendors/`/`run.py` 모듈 구성
+- [Development](Development.md) — 테스트 실행, 순수 함수 설계
+
+## 한눈에 보기
+
+| 궁금한 것 | 가는 곳 |
+| --- | --- |
+| 처음 실행하는 법 | [Getting Started](Getting-Started.md) |
+| takeout 원본/결과/vault 경로를 어떻게 지정하나 | [Configuration](Configuration.md) |
+| 생성된 노트가 왜 이런 구조인가, RAG 청킹은 어떻게 되나 | [Output Format](Output-Format.md) |
+| 코드가 어떻게 나뉘어 있나 | [Architecture](Architecture.md) |
+| 테스트는 어떻게 돌리나 | [Development](Development.md) |
+| 보안 취약점 신고 | [SECURITY.md](https://github.com/ClarusIubar/takeout_handler/blob/main/SECURITY.md) |
