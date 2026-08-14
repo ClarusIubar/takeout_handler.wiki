@@ -1,6 +1,6 @@
 # Configuration (config.json)
 
-한국어 | [English](Configuration-en.md)
+한국어 | [English](Configuration-en)
 
 세 가지 경로 — takeout 원본 위치, 마크다운 변환 결과 위치, 실제 Obsidian vault 위치 —
 를 `config.json`으로 관리합니다. 처음 실행하면 프로젝트 루트에 기본값으로 자동 생성됩니다
@@ -46,4 +46,4 @@
 매번 실제 렌더링 결과를 비교하는 방식을 씁니다. `--publish`도 동일한 upsert 로직
 (`common/upsert.py`)을 재사용합니다.
 
-관련 문서: [Output Format](Output-Format.md), [Architecture](Architecture.md)
+관련 문서: [Output Format](Output-Format), [Architecture](Architecture)

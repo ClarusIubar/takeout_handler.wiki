@@ -1,20 +1,20 @@
 ## 한국어
 
-- [Home](Home.md)
-- [Getting Started](Getting-Started.md)
-- [Configuration](Configuration.md)
-- [Output Format](Output-Format.md)
-- [Architecture](Architecture.md)
-- [Development](Development.md)
+- [Home](Home)
+- [Getting Started](Getting-Started)
+- [Configuration](Configuration)
+- [Output Format](Output-Format)
+- [Architecture](Architecture)
+- [Development](Development)
 
 ## English
 
-- [Home](Home-en.md)
-- [Getting Started](Getting-Started-en.md)
-- [Configuration](Configuration-en.md)
-- [Output Format](Output-Format-en.md)
-- [Architecture](Architecture-en.md)
-- [Development](Development-en.md)
+- [Home](Home-en)
+- [Getting Started](Getting-Started-en)
+- [Configuration](Configuration-en)
+- [Output Format](Output-Format-en)
+- [Architecture](Architecture-en)
+- [Development](Development-en)
 
 ## Repository
 

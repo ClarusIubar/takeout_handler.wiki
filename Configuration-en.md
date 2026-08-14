@@ -1,6 +1,6 @@
 # Configuration (config.json)
 
-[한국어](Configuration.md) | English
+[한국어](Configuration) | English
 
 Three paths — where your raw takeout lives, where converted markdown goes,
 and where your actual Obsidian vault is — are managed via `config.json`.
@@ -51,4 +51,4 @@ that was continued later, so the actual rendered output is compared every
 time instead. `--publish` reuses the exact same upsert logic
 (`common/upsert.py`).
 
-Related pages: [Output Format](Output-Format-en.md), [Architecture](Architecture-en.md)
+Related pages: [Output Format](Output-Format-en), [Architecture](Architecture-en)

@@ -1,6 +1,6 @@
 # Development
 
-한국어 | [English](Development-en.md)
+한국어 | [English](Development-en)
 
 ```bash
 pip install -r requirements-dev.txt
@@ -26,4 +26,4 @@ pytest
 - `tests/test_run_input.py` — `resolve_source`/`resolve_output_dir`/`resolve_vault_dir`
   경로 우선순위
 
-관련 문서: [Architecture](Architecture.md)
+관련 문서: [Architecture](Architecture)

@@ -1,6 +1,6 @@
 # Getting Started
 
-[한국어](Getting-Started.md) | English
+[한국어](Getting-Started) | English
 
 ## 1. Place the raw export
 
@@ -66,7 +66,7 @@ Results are generated under `result/<vendor>/*.md` (+
 ## 4. Apply to your Obsidian vault
 
 Once you've reviewed them, run with `--publish` to apply them to your actual
-Obsidian vault (see [Configuration](Configuration-en.md) for path setup).
+Obsidian vault (see [Configuration](Configuration-en) for path setup).
 
 ```bash
 python run.py --publish
@@ -88,5 +88,5 @@ to review `result/` first.
 ## Requirements
 
 The runtime pipeline itself uses only the standard library (Python 3.10+).
-No external packages needed. See [Development](Development-en.md) for
+No external packages needed. See [Development](Development-en) for
 running the tests.

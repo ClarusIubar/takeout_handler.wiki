@@ -1,6 +1,6 @@
 # Output Format
 
-한국어 | [English](Output-Format-en.md)
+한국어 | [English](Output-Format-en)
 
 세션(대화) 1개당 마크다운 노트 1개가 생성됩니다.
 
@@ -37,7 +37,7 @@ Obsidian 미리보기에는 보이지 않지만, RAG 청킹 파이프라인이 c
 
 `content_hash`는 frontmatter를 제외한 본문(body) 전체를 SHA-256으로 해시한 값입니다.
 turn 메타데이터 주석도 본문에 포함되므로 자동으로 해시 대상에 들어갑니다. 이 값이
-[Configuration](Configuration.md)에서 설명한 upsert 판정(`created`/`updated`/`unchanged`)의
+[Configuration](Configuration)에서 설명한 upsert 판정(`created`/`updated`/`unchanged`)의
 기준입니다.
 
-관련 문서: [Architecture](Architecture.md)
+관련 문서: [Architecture](Architecture)

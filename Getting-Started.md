@@ -1,6 +1,6 @@
 # Getting Started
 
-한국어 | [English](Getting-Started-en.md)
+한국어 | [English](Getting-Started-en)
 
 ## 1. 원본 배치
 
@@ -57,7 +57,7 @@ python run.py --vendor gemini --input "gemini=C:\Users\me\Downloads\takeout.zip"
 ## 4. Obsidian vault에 반영
 
 검토가 끝났으면 `--publish`로 실제 Obsidian vault에 반영합니다 (경로 설정은
-[Configuration](Configuration.md) 참고).
+[Configuration](Configuration) 참고).
 
 ```bash
 python run.py --publish
@@ -77,4 +77,4 @@ python run.py --publish
 ## 요구사항
 
 런타임 파이프라인 자체는 표준 라이브러리만 사용합니다 (Python 3.10+). 외부 패키지 설치가
-필요 없습니다. 테스트를 돌리려면 [Development](Development.md)를 참고하세요.
+필요 없습니다. 테스트를 돌리려면 [Development](Development)를 참고하세요.

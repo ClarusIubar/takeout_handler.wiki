@@ -1,6 +1,6 @@
 # Architecture
 
-한국어 | [English](Architecture-en.md)
+한국어 | [English](Architecture-en)
 
 ```
 common/                     # 두 벤더가 공유하는 로직
@@ -39,7 +39,7 @@ tests/                      # pytest — common/ 순수 함수 + 벤더 파싱 �
   일괄 적용하지 않고 각 코드의 실제 형태에 맞춰 골랐습니다.
 - **content-addressable upsert.** `session_id` 존재 여부만으로 판단하지 않고, 렌더링된
   본문의 `content_hash`를 비교해서 실제 변경 여부를 판정합니다 (자세한 내용은
-  [Output Format](Output-Format.md)).
+  [Output Format](Output-Format)).
 - **zip-slip / 경로 순회 방어.** `common/zip_extract.py`의 `_is_safe_member()`가 압축
   해제 시 상위 디렉터리 이탈 경로를 차단하고, `_is_junk_member()`가 `__MACOSX` 등
   압축 도구 쓰레기 파일을 걸러냅니다.
@@ -48,4 +48,4 @@ tests/                      # pytest — common/ 순수 함수 + 벤더 파싱 �
   `import run`만 해도(예: 테스트 수집 시) 실제 `config.json`이 부수효과로 생성되는
   일을 막을 수 있습니다.
 
-관련 문서: [Development](Development.md)
+관련 문서: [Development](Development)

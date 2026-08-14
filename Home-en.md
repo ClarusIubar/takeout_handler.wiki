@@ -1,6 +1,6 @@
 # takeout_handler Wiki
 
-[한국어](Home.md) | English
+[한국어](Home) | English
 
 A unified pipeline that converts ChatGPT / Gemini takeout exports into
 Obsidian-compatible markdown. Each vendor's raw export format is completely
@@ -14,19 +14,19 @@ the README and the code.
 
 ## Getting started
 
-- [Getting Started](Getting-Started-en.md) — laying out the `data/` folder, running `run.py`, `--input`/`--publish`
-- [Configuration](Configuration-en.md) — the three `config.json` paths, CLI override priority, exit codes
-- [Output Format](Output-Format-en.md) — the generated markdown structure, turn-metadata HTML comments
-- [Architecture](Architecture-en.md) — how `common/`/`vendors/`/`run.py` are organized
-- [Development](Development-en.md) — running the tests, pure-function design
+- [Getting Started](Getting-Started-en) — laying out the `data/` folder, running `run.py`, `--input`/`--publish`
+- [Configuration](Configuration-en) — the three `config.json` paths, CLI override priority, exit codes
+- [Output Format](Output-Format-en) — the generated markdown structure, turn-metadata HTML comments
+- [Architecture](Architecture-en) — how `common/`/`vendors/`/`run.py` are organized
+- [Development](Development-en) — running the tests, pure-function design
 
 ## At a glance
 
 | What you're wondering | Where to go |
 | --- | --- |
-| How do I run this the first time | [Getting Started](Getting-Started-en.md) |
-| How do I point it at my takeout/output/vault paths | [Configuration](Configuration-en.md) |
-| Why is the generated note shaped this way, how does RAG chunking work | [Output Format](Output-Format-en.md) |
-| How is the code split up | [Architecture](Architecture-en.md) |
-| How do I run the tests | [Development](Development-en.md) |
+| How do I run this the first time | [Getting Started](Getting-Started-en) |
+| How do I point it at my takeout/output/vault paths | [Configuration](Configuration-en) |
+| Why is the generated note shaped this way, how does RAG chunking work | [Output Format](Output-Format-en) |
+| How is the code split up | [Architecture](Architecture-en) |
+| How do I run the tests | [Development](Development-en) |
 | Report a security vulnerability | [SECURITY.md](https://github.com/ClarusIubar/takeout_handler/blob/main/SECURITY.md) |

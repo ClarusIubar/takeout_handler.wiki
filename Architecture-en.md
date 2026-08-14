@@ -1,6 +1,6 @@
 # Architecture
 
-[한국어](Architecture.md) | English
+[한국어](Architecture) | English
 
 ```
 common/                     # Logic shared by both vendors
@@ -42,7 +42,7 @@ tests/                      # pytest -- pure functions in common/ + vendor parsi
   code's actual shape.
 - **Content-addressable upsert.** Rather than deciding purely from whether a
   `session_id` exists, actual change is determined by comparing the rendered
-  body's `content_hash` (see [Output Format](Output-Format-en.md) for details).
+  body's `content_hash` (see [Output Format](Output-Format-en) for details).
 - **Zip-slip / path-traversal defense.** `_is_safe_member()` in
   `common/zip_extract.py` rejects paths that escape the parent directory
   during extraction, and `_is_junk_member()` filters out archive-tool junk
@@ -52,4 +52,4 @@ tests/                      # pytest -- pure functions in common/ + vendor parsi
   `main()` — this is what prevents merely `import run` (e.g. during test
   collection) from creating a real `config.json` as a side effect.
 
-Related page: [Development](Development-en.md)
+Related page: [Development](Development-en)
