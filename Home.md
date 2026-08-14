@@ -1,5 +1,7 @@
 # takeout_handler Wiki
 
+한국어 | [English](en/Home.md)
+
 ChatGPT / Gemini Takeout(데이터 내보내기)을 Obsidian 호환 마크다운으로 변환하는 통합 파이프라인입니다.
 벤더별 원본 export 형식은 완전히 다르지만, 코드펜스 안전장치·frontmatter 조립·callout
 포맷 같은 공통 로직은 `common/`에 모아서 두 벤더가 공유합니다.

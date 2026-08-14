@@ -1,5 +1,7 @@
 # Getting Started
 
+한국어 | [English](en/Getting-Started.md)
+
 ## 1. 원본 배치
 
 벤더가 준 원본 zip을 **압축을 풀지 않고 그대로** 아래 위치에 넣습니다 (이미 풀어서 넣어도

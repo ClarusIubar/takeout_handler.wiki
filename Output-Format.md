@@ -1,5 +1,7 @@
 # Output Format
 
+한국어 | [English](en/Output-Format.md)
+
 세션(대화) 1개당 마크다운 노트 1개가 생성됩니다.
 
 - frontmatter에 `title`/`session_id`/`url`/`date`/`turns_count`/`content_hash`/`tags`를
