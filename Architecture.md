@@ -1,6 +1,6 @@
 # Architecture
 
-한국어 | [English](en/Architecture.md)
+한국어 | [English](Architecture-en.md)
 
 ```
 common/                     # 두 벤더가 공유하는 로직

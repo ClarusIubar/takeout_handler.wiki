@@ -1,6 +1,6 @@
 # Getting Started
 
-한국어 | [English](en/Getting-Started.md)
+한국어 | [English](Getting-Started-en.md)
 
 ## 1. 원본 배치
 

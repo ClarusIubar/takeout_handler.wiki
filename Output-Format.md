@@ -1,6 +1,6 @@
 # Output Format
 
-한국어 | [English](en/Output-Format.md)
+한국어 | [English](Output-Format-en.md)
 
 세션(대화) 1개당 마크다운 노트 1개가 생성됩니다.
 

@@ -9,12 +9,12 @@
 
 ## English
 
-- [Home](en/Home.md)
-- [Getting Started](en/Getting-Started.md)
-- [Configuration](en/Configuration.md)
-- [Output Format](en/Output-Format.md)
-- [Architecture](en/Architecture.md)
-- [Development](en/Development.md)
+- [Home](Home-en.md)
+- [Getting Started](Getting-Started-en.md)
+- [Configuration](Configuration-en.md)
+- [Output Format](Output-Format-en.md)
+- [Architecture](Architecture-en.md)
+- [Development](Development-en.md)
 
 ## Repository
 

@@ -1,6 +1,6 @@
 # Configuration (config.json)
 
-한국어 | [English](en/Configuration.md)
+한국어 | [English](Configuration-en.md)
 
 세 가지 경로 — takeout 원본 위치, 마크다운 변환 결과 위치, 실제 Obsidian vault 위치 —
 를 `config.json`으로 관리합니다. 처음 실행하면 프로젝트 루트에 기본값으로 자동 생성됩니다

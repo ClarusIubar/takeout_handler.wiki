@@ -1,6 +1,6 @@
 # Output Format
 
-[한국어](../Output-Format.md) | English
+[한국어](Output-Format.md) | English
 
 One markdown note is generated per session (conversation).
 
@@ -45,6 +45,6 @@ list in role order, vendor-agnostically (`vendors/chatgpt.py` and
 `content_hash` is a SHA-256 hash of the entire body (excluding frontmatter).
 Since the turn-metadata comments are part of the body, they're automatically
 included in the hash. This value is what drives the upsert decision
-(`created`/`updated`/`unchanged`) described in [Configuration](Configuration.md).
+(`created`/`updated`/`unchanged`) described in [Configuration](Configuration-en.md).
 
-Related page: [Architecture](Architecture.md)
+Related page: [Architecture](Architecture-en.md)

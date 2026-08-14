@@ -1,6 +1,6 @@
 # Development
 
-[한국어](../Development.md) | English
+[한국어](Development.md) | English
 
 ```bash
 pip install -r requirements-dev.txt
@@ -31,4 +31,4 @@ that makes mistakes harmless, not a license to skip being explicit; CLI-level
 tests should still be written with `--input`/`--output-dir`/`--vault-dir`
 explicitly pointed at temp paths.
 
-Related page: [Architecture](Architecture.md)
+Related page: [Architecture](Architecture-en.md)
