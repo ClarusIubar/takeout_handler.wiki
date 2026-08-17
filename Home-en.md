@@ -22,9 +22,11 @@ the README and the code.
 
 ## Experimental work (not on main)
 
-- [MCP Experiment](MCP-Experiment-en) — the `mcp-experiment-without-RAG` branch, not yet
-  merged to main (main is frozen as stable
-  [`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0))
+- [MCP Experiment Research Log](MCP-Experiment-en) — the `mcp-experiment-without-RAG`
+  branch, a stage-by-stage record of what was tested, why, and what did/didn't work
+  (main is frozen as stable
+  [`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0); this
+  branch isn't merged there)
 
 ## At a glance
 

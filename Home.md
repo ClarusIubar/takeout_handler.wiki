@@ -20,9 +20,10 @@ ChatGPT / Gemini Takeout(데이터 내보내기)을 Obsidian 호환 마크다운
 
 ## 실험적 작업 (main에는 없음)
 
-- [MCP 실험](MCP-Experiment) — `mcp-experiment-without-RAG` 브랜치, main에 아직
-  머지되지 않은 실험 단계(main은 [`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0)으로
-  안정 버전 고정)
+- [MCP 실험 연구 노트](MCP-Experiment) — `mcp-experiment-without-RAG` 브랜치, 뭘
+  검증하려 했고 뭘 시도했고 뭐가 안 됐는지 단계별로 기록(main은
+  [`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0)으로
+  안정 버전 고정, 이 브랜치는 아직 머지 안 됨)
 
 ## 한눈에 보기
 
