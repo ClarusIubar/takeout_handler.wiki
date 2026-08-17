@@ -6,6 +6,7 @@
 - [Output Format](Output-Format)
 - [Architecture](Architecture)
 - [Development](Development)
+- [MCP 실험 (실험적)](MCP-Experiment)
 
 ## English
 
@@ -15,6 +16,7 @@
 - [Output Format](Output-Format-en)
 - [Architecture](Architecture-en)
 - [Development](Development-en)
+- [MCP Experiment (experimental)](MCP-Experiment-en)
 
 ## Repository
 

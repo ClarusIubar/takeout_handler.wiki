@@ -20,6 +20,12 @@ the README and the code.
 - [Architecture](Architecture-en) — how `common/`/`vendors/`/`run.py` are organized
 - [Development](Development-en) — running the tests, pure-function design
 
+## Experimental work (not on main)
+
+- [MCP Experiment](MCP-Experiment-en) — the `mcp-experiment-without-RAG` branch, not yet
+  merged to main (main is frozen as stable
+  [`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0))
+
 ## At a glance
 
 | What you're wondering | Where to go |

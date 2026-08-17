@@ -18,6 +18,12 @@ ChatGPT / Gemini Takeout(데이터 내보내기)을 Obsidian 호환 마크다운
 - [Architecture](Architecture) — `common/`/`vendors/`/`run.py` 모듈 구성
 - [Development](Development) — 테스트 실행, 순수 함수 설계
 
+## 실험적 작업 (main에는 없음)
+
+- [MCP 실험](MCP-Experiment) — `mcp-experiment-without-RAG` 브랜치, main에 아직
+  머지되지 않은 실험 단계(main은 [`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0)으로
+  안정 버전 고정)
+
 ## 한눈에 보기
 
 | 궁금한 것 | 가는 곳 |
