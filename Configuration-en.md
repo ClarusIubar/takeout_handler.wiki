@@ -10,10 +10,10 @@ paths, so it's `.gitignore`d.
 
 ```json
 {
-  "takeout_paths": { "chatgpt": "", "gemini": "" },
+  "takeout_paths": { "chatgpt": "", "gemini": "", "claude": "" },
   "markdown_output_dir": "result",
   "obsidian_vault_dir": "",
-  "vault_subdirs": { "chatgpt": "ChatGPT", "gemini": "Gemini" }
+  "vault_subdirs": { "chatgpt": "ChatGPT", "gemini": "Gemini", "claude": "Claude" }
 }
 ```
 
@@ -32,7 +32,7 @@ directly if you want to keep using the same location every time.
 
 When applying to the vault with `--publish`, a per-vendor subfolder is
 auto-created using the names configured in `vault_subdirs`
-(`<vault>/ChatGPT/`, `<vault>/Gemini/`).
+(`<vault>/ChatGPT/`, `<vault>/Gemini/`, `<vault>/Claude/`).
 
 ## Publishing is simple mirroring
 
@@ -40,6 +40,15 @@ Upserts are based purely on the `vault_dir/<vendor_subdir>/<filename>`
 location — if you move or rename a note inside your vault, that move isn't
 tracked, so if that session's content changes later, a new note may be
 created at the original location rather than wherever you moved it.
+
+The Claude vendor splits project-attached conversations into subfolders —
+`result/claude/<project name>/*.md` — and `--publish` reproduces that
+subfolder structure as-is when mirroring, at
+`vault_dir/<vendor_subdir>/<project name>/<filename>` (`common/publish.py`
+recursively walks `result_dir`). For the same reason, if a Claude project
+gets renamed later, a new subfolder is created and the old subfolder's file
+becomes orphaned — the same kind of limitation as the "moves aren't tracked"
+point above.
 
 ## How upsert works
 

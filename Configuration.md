@@ -9,10 +9,10 @@
 
 ```json
 {
-  "takeout_paths": { "chatgpt": "", "gemini": "" },
+  "takeout_paths": { "chatgpt": "", "gemini": "", "claude": "" },
   "markdown_output_dir": "result",
   "obsidian_vault_dir": "",
-  "vault_subdirs": { "chatgpt": "ChatGPT", "gemini": "Gemini" }
+  "vault_subdirs": { "chatgpt": "ChatGPT", "gemini": "Gemini", "claude": "Claude" }
 }
 ```
 
@@ -30,13 +30,20 @@
 | Obsidian vault | `obsidian_vault_dir` | `--vault-dir PATH` (`--publish`와 함께) | 미설정(발행 안 함) |
 
 `--publish`로 vault에 반영할 때는 `vault_subdirs`에 설정된 이름으로 벤더별 하위 폴더가
-자동 생성됩니다(`<vault>/ChatGPT/`, `<vault>/Gemini/`).
+자동 생성됩니다(`<vault>/ChatGPT/`, `<vault>/Gemini/`, `<vault>/Claude/`).
 
 ## publish는 단순 미러링
 
 `vault_dir/<vendor_subdir>/<filename>` 위치만 기준으로 upsert합니다 — 사용자가 vault 안에서
 노트를 다른 폴더로 옮기거나 이름을 바꿔도 추적하지 않으므로, 그 세션 내용이 나중에 바뀌면
 옮긴 자리가 아니라 원래 위치에 새로 하나가 다시 생길 수 있습니다.
+
+Claude 벤더는 프로젝트 소속 대화를 `result/claude/<프로젝트명>/*.md`처럼 하위 폴더로
+분리하는데, `--publish`는 이 하위 폴더 구조를 그대로 재현해서
+`vault_dir/<vendor_subdir>/<프로젝트명>/<filename>`에 미러링합니다
+(`common/publish.py`가 `result_dir`을 재귀 탐색). 같은 이유로 Claude 프로젝트 이름이
+나중에 바뀌면 새 하위 폴더에 파일이 다시 생기고 예전 폴더에는 고아 파일이 남을 수
+있습니다 — 위 문단의 "옮긴 자리 추적 안 함"과 같은 성격의 한계입니다.
 
 ## upsert 동작 방식
 

@@ -2,9 +2,9 @@
 
 한국어 | [English](Home-en)
 
-ChatGPT / Gemini Takeout(데이터 내보내기)을 Obsidian 호환 마크다운으로 변환하는 통합 파이프라인입니다.
-벤더별 원본 export 형식은 완전히 다르지만, 코드펜스 안전장치·frontmatter 조립·callout
-포맷 같은 공통 로직은 `common/`에 모아서 두 벤더가 공유합니다.
+ChatGPT / Gemini / Claude Takeout(데이터 내보내기)을 Obsidian 호환 마크다운으로 변환하는
+통합 파이프라인입니다. 벤더별 원본 export 형식은 완전히 다르지만, 코드펜스 안전장치·
+frontmatter 조립·callout 포맷 같은 공통 로직은 `common/`에 모아서 벤더들이 공유합니다.
 
 정본 소스는 저장소 루트의 [README.md](https://github.com/ClarusIubar/takeout_handler/blob/main/README.md)이며,
 이 위키는 그 내용을 목적별로 나눠 읽기 쉽게 정리한 프로젝션입니다. 최신 세부사항이 필요하면

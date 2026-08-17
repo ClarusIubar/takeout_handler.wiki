@@ -10,7 +10,8 @@
 ```
 data/
 ├── chatgpt/   # ChatGPT의 Data export zip을 그대로, 또는 압축을 푼 내용
-└── gemini/    # Google Takeout zip을 그대로, 또는 압축을 푼 내용
+├── gemini/    # Google Takeout zip을 그대로, 또는 압축을 푼 내용
+└── claude/    # Claude(Anthropic)의 데이터 내보내기 zip을 그대로, 또는 압축을 푼 내용
 ```
 
 `run.py`가 각 벤더 폴더에서 필요한 파일을 못 찾으면 그 폴더 안의 `*.zip`을 자동으로 그
@@ -28,6 +29,13 @@ zip으로 쪼개져 있으면 전부 같은 폴더에 넣으면 됩니다 — �
   `Takeout/<서비스명>/` 처럼 한 겹 이상 감싸져 있고, 그 안에 `내 활동.html`과 첨부 미디어
   파일들이 나란히 들어있습니다. `Takeout/` 폴더째로 `data/gemini/`에 넣으면 됩니다
   (하위 폴더를 직접 뒤져서 꺼낼 필요 없음).
+- **Claude** ("설정 → 계정 → 데이터 내보내기"로 받는 zip): 압축 최상위에
+  `conversations.json`(프로젝트에 안 묶인 일반 대화 전체가 배열 하나로), `design_chats/`
+  (프로젝트에 묶인 대화가 파일 하나당 하나씩), `projects/`(프로젝트 메타데이터, 있는
+  경우만) 등이 나옵니다. 계정 데이터가 많으면 `data-...-batch-0000.zip`처럼 여러 파트로
+  나뉠 수 있는데, **현재는 파트 하나만 지원합니다** — 여러 파트를 같은 폴더에 풀면
+  `conversations.json`/`design_chats/`가 파트끼리 서로 덮어써서 일부 대화가 누락될 수
+  있으므로, 파트가 여러 개라면 각 파트를 따로 처리해야 합니다.
 
 ## 2. 실행
 
@@ -36,8 +44,9 @@ python run.py
 ```
 
 `data/` 아래 존재가 감지되는 벤더만 자동으로 골라 실행합니다. 특정 벤더만 실행하려면
-`--vendor chatgpt` 또는 `--vendor gemini`를 지정합니다. `--dry-run`을 붙이면 실제 파일을
-만들지 않고 파싱 결과(세션 수, 스킵 수, 첨부파일 해석 성공/실패 수)만 콘솔에 출력합니다.
+`--vendor chatgpt`, `--vendor gemini`, `--vendor claude` 중 하나를 지정합니다.
+`--dry-run`을 붙이면 실제 파일을 만들지 않고 파싱 결과(세션 수, 스킵 수, 첨부파일 해석
+성공/실패 수)만 콘솔에 출력합니다.
 
 원본을 `data/<vendor>/`로 옮기고 싶지 않으면(예: 다운로드 폴더에 있는 zip을 그대로 쓰고
 싶을 때) `--input`으로 위치를 직접 지정할 수 있습니다 — 코드 어디에도 실제 경로가
@@ -52,7 +61,10 @@ python run.py --vendor gemini --input "gemini=C:\Users\me\Downloads\takeout.zip"
 
 ## 3. 결과 확인
 
-결과는 `result/<vendor>/*.md` (+ `result/<vendor>/Attachments/`)에 생성됩니다.
+결과는 `result/<vendor>/*.md` (+ `result/<vendor>/Attachments/`)에 생성됩니다. Claude는
+예외적으로 프로젝트에 묶인 대화만 `result/claude/<프로젝트명>/*.md`처럼 프로젝트별 하위
+폴더에 생성되고, 프로젝트에 안 묶인 일반 대화는 다른 벤더와 동일하게
+`result/claude/*.md`에 바로 생성됩니다.
 
 ## 4. Obsidian vault에 반영
 

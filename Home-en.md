@@ -2,10 +2,11 @@
 
 [한국어](Home) | English
 
-A unified pipeline that converts ChatGPT / Gemini takeout exports into
-Obsidian-compatible markdown. Each vendor's raw export format is completely
-different, but shared logic — code-fence safety, frontmatter assembly,
-callout formatting — lives in `common/` and is shared by both vendors.
+A unified pipeline that converts ChatGPT / Gemini / Claude takeout exports
+into Obsidian-compatible markdown. Each vendor's raw export format is
+completely different, but shared logic — code-fence safety, frontmatter
+assembly, callout formatting — lives in `common/` and is shared across
+vendors.
 
 The canonical source is [README.md](https://github.com/ClarusIubar/takeout_handler/blob/main/README.en.md)
 at the repository root; this wiki is a projection that reorganizes that

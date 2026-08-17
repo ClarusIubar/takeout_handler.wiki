@@ -61,4 +61,25 @@ title을 파일명 기준으로 썼다면:
 식별자라 이런 문제가 없습니다 — `title`은 frontmatter에만 표시용으로 남고, 실제 파일 경로와
 upsert 판정은 전부 `session_id` 기준입니다.
 
+Claude는 `conversations.json`의 일반 대화엔 대체로 `name`이 채워져 있지만,
+`design_chats/*.json`의 프로젝트 대화는 사용자가 이름을 안 바꾸면 그냥 "Chat"처럼
+제네릭한 값으로 남아있는 경우가 흔합니다 — Gemini와 같은 이유로 Claude도 파일명은
+`title`이 아니라 대화 `uuid`(`session_id`) 기준입니다.
+
+## Claude 프로젝트 소속 대화는 하위 폴더로 분리
+
+다른 벤더는 `result/<vendor>/*.md`로 평평하게 쓰지만, Claude는 프로젝트에 묶인 대화만
+`result/claude/<프로젝트명>/*.md`처럼 프로젝트별 하위 폴더에 씁니다(프로젝트에 안 묶인
+일반 대화는 다른 벤더와 동일하게 평평하게 씀). 프로젝트명은 `design_chats/*.json`에
+인라인으로 박힌 `project.name`에서 얻고, 파일시스템에 못 쓰는 문자는
+`sanitize_filename()`으로 정리합니다. `--publish`도 이 하위 폴더 구조를 그대로
+vault에 재현합니다([Configuration](Configuration) 참고).
+
+## Claude 관련 범위 밖 항목
+
+`memories.json`(기억 기능 요약), `login_history.json`(로그인 이력), `users.json`(계정
+정보), `projects/*.json`의 `docs` 필드(프로젝트 지식 파일)는 대화가 아니므로 변환하지
+않습니다. 이 export에는 첨부파일 실 바이트가 전혀 들어있지 않아서(참조 파일명만 있음)
+첨부파일은 항상 "누락" 안내 텍스트로만 표시됩니다.
+
 관련 문서: [Architecture](Architecture)
