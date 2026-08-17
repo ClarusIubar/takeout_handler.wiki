@@ -2,226 +2,264 @@
 
 [한국어](MCP-Experiment) | English
 
-**Branch this page covers**: `mcp-experiment-without-RAG` — none of this is on `main`.
-`main` is tagged and released as [`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0)
-and frozen as the stable version; everything below is still-unmerged experimental work.
+**Target branch**: `mcp-experiment-without-RAG`. `main` is tagged and released as
+[`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0) and
+frozen. Nothing in this document is reflected on `main`.
 
-This is a **research log**, not a results summary — it records what was tried at each
-stage, why, and what actually happened when it was run, in order. Failed or abandoned
-attempts (like the model swap in stage 4) are left in, not cleaned up.
+Format: **Hypothesis -> Method -> Result -> Conclusion** per entry. Entries where the
+conclusion rejects the hypothesis are kept as-is.
 
-## Why this started
+## Objective
 
-The parser/renderer (`vendors/`, `common/`) was already stable. The open question was
-whether an LLM could actually query that output. Between tool_calling and MCP, this
-repo has no LLM decision point of its own, so MCP (a read-only exposure layer) was the
-right fit.
+Verify whether Takeout session data rendered into `result_dir` (or a vault) reaches
+usable query quality when exposed through an MCP tool-calling interface.
 
-## Stage 1 — Build the MCP server itself
+## 0. Interface implementation
 
-Added `list_sessions`/`search_sessions`/`get_session`/`sync_takeout` to `mcp_server/`.
-The existing pipeline is untouched; it reverse-parses the already-rendered markdown
-(`common/session_reader.py`) and exposes it read-only. `sync_takeout` is the only tool
-with a side effect (it only regenerates `result_dir`; the vault is never touched). Up
-to this point, correctness was checked with code review and unit tests.
+**Method**: added `list_sessions`/`search_sessions`/`get_session`/`sync_takeout` to
+`mcp_server/`. The existing parser/renderer (`vendors/`, `common/`) is unchanged.
+`common/session_reader.py` reverse-parses the rendered markdown. `sync_takeout` is
+the only tool with a side effect (regenerates `result_dir`; never touches the vault).
 
-## Stage 2 — Can code review alone confirm this actually works?
+**Result**: passed unit tests and static verification.
 
-pytest confirms the code behaves per spec, but it can't answer "can an LLM actually
-pick the right tool and arguments from the description/schema alone?" That called for
-an eval harness that pressure-tests tool selection with a real LLM.
+**Conclusion**: spec conformance confirmed. Tool-selection accuracy (whether an LLM
+can pick the right tool/arguments from the schema/description alone) requires
+separate verification — not confirmable by code review.
 
-**Why a local low-reasoning model instead of a frontier one**: a strong model can paper
-over a somewhat ambiguous tool description through raw inference power alone, which
-hides real interface flaws. If a weak model struggles, that's a more trustworthy signal
-that the interface itself is genuinely unclear, not that the model is bad.
+## 1. Evaluation methodology selection
 
-## Stage 3 — First model (gpt-oss-20b), 9 tasks, and instability that looked like infra
+**Hypothesis**: verifying tool-usage correctness with a low-reasoning local model has
+higher defect-detection power than verifying with a frontier model.
 
-Built 9 tasks and ran them against `gpt-oss-20b`. Found 3 real production bugs: missing
-relevance-judgment guidance in the tool description, `vendor` never actually reaching
-the query, and a case-sensitivity bug in `mcp_server/index.py`.
+**Rationale**: a strong model can compensate for an ambiguous tool description or
+schema through raw inference power alone — in that case, interface defects don't
+surface in the results.
 
-But during long repeated runs, LM Studio's logs filled with "Channel Error"/"Engine
-protocol predict request failed" over 30 minutes to nearly 2 hours. The first instinct
-was to write it off as infra flakiness — that was rejected as an unsupported
-conclusion, so it was re-investigated: a web search turned up known LM Studio issues
-(#944, #570), and the actual cause was **LM Studio's own internal ~300s timeout on
-non-streaming requests**, not infrastructure. Fixed by switching to SSE streaming.
+**Method**: built an eval harness (`eval/`) constructing a tool-calling loop against a
+model served locally via LM Studio. The specific model is settled in sections 2 and 4
+below.
 
-**Lesson**: "probably infra" is not a conclusion — don't stop without reproducible
-evidence (a known issue, a log).
+## 2. First run — gpt-oss-20b, 9 tasks
 
-## Stage 4 — Model-swap attempt, then abandoned (gpt-oss-20b -> meta/muse-glimmer)
+**Result**: 3 real bugs found.
+1. `search_sessions`'s description lacked relevance-judgment guidance for search
+   results
+2. `vendor` was never actually applied to the query
+3. `mcp_server/index.py`'s vendor comparison was case-sensitive (mismatched case
+   returned empty results)
 
-Swapped to `meta/muse-glimmer` over a concern that `gpt-oss-20b`, a year-old model,
-might have an outdated tool-calling implementation. LM Studio's native API had no
-`capabilities` field for it, raising doubt about tool_use support — but a single live
-request returned HTTP 200 with `finish_reason: "tool_calls"`, which looked like a pass.
+**Anomaly**: during long repeated runs (roughly 30 minutes to 100 minutes), LM
+Studio's logs repeatedly showed "Channel Error"/"Engine protocol predict request
+failed".
 
-In actual use, though, it repeatedly hit "The model produced output that does not
-match the expected peg-native format" server errors. A controlled experiment — the
-exact same request repeated 10 times — showed **7/10 (70%) failed** with that error,
-independent of session load: a structural tool-calling grammar failure in the model
-itself. That investigation also surfaced a real bug in the client code: it was
-silently swallowing that error chunk and returning an empty string as if it had
-succeeded (fixed with `LMStudioStreamError`).
+**Hypothesis A (rejected)**: infrastructure instability.
+**Check**: adopted as a provisional conclusion without reproducible evidence —
+rejected as unsupported.
 
-`meta/muse-glimmer` was judged unreliable for eval purposes and abandoned in favor of
-`gemma-4-12b-it` (explicit `capabilities: ["tool_use"]`, loaded at full context).
+**Re-investigation**: cross-referenced LM Studio's public issue tracker (#944, #570).
 
-**Lesson**: a passing single-shot sanity check doesn't tell you the real reliability —
-only repeated trials do.
+**Conclusion**: the cause was not infrastructure but **LM Studio's own internal
+~300s timeout on non-streaming requests**.
 
-## Stage 5 — 9 tasks weren't enough: aligning with primary-source benchmark methodology
+**Action**: switched to SSE streaming. No recurrence.
 
-Following an explicit ask to reduce unverified surface area and align as closely as
-possible with established tool-calling benchmarks, BFCL/tau-bench/API-Bank/Anthropic's
-mcp-builder guide were researched and applied:
+**Note**: do not conclude "infrastructure problem" without reproducible evidence (a
+known issue, a log).
 
-| What | Source | How it was applied |
+## 3. Model-swap attempt — gpt-oss-20b -> meta/muse-glimmer (abandoned)
+
+**Hypothesis**: `gpt-oss-20b` (roughly a year old at time of use) has an outdated
+tool-calling implementation that could add noise to the eval signal.
+
+**Pre-check**: LM Studio's native API listed no `tool_use` in `capabilities` for
+`meta/muse-glimmer` -> ran a single live request -> got HTTP 200 with
+`finish_reason: "tool_calls"` -> judged as functional.
+
+**Observed in actual use**: repeated server errors — "The model produced output that
+does not match the expected peg-native format".
+
+**Method**: repeated the identical request 10 times (controlled experiment).
+
+**Result**: 7/10 (70%) failed. Independent of session load — reproduced even on a
+single fresh request.
+
+**Incidental finding**: the client code (`eval/lm_studio_client.py`) was silently
+swallowing that SSE error chunk and returning an empty string as if it were a normal
+response. Cause: chunks without a `choices` key (usage-only frames) and `event:
+error` chunks were handled identically. Fix: added `LMStudioStreamError`, checking for
+an error chunk before the choices-empty check.
+
+**Conclusion**: `meta/muse-glimmer` is unsuitable as an eval target. Abandoned.
+
+**Final selection**: `gemma-4-12b-it` — explicit `capabilities: ["tool_use"]`, loaded
+at its `max_context_length` (ample headroom).
+
+**Note**: a single successful request is not evidence of reliability. Repeated trials
+are required.
+
+## 4. Aligning with benchmark methodology — 9 -> 14 tasks
+
+**Hypothesis**: 9 tasks provide insufficient verification coverage.
+
+**Method**: researched primary-source tool-calling benchmark methodology (BFCL,
+tau-bench, API-Bank, Anthropic's mcp-builder guide) and applied it.
+
+| Element | Source | Application |
 |---|---|---|
-| Category taxonomy | BFCL | `EvalTask.category` — simple/multiple/parallel/irrelevance/relevance/missing_params, etc. |
-| Outcome-primary vs. path-strict grading | Anthropic mcp-builder | Safety-irrelevant tasks only check "did it reach the right outcome"; only tasks where the call itself is the thing being verified (e.g. whether `sync_takeout` was called) grade the path strictly |
-| State-based grading | tau-bench | After `sync_takeout` runs, the actual `result_dir` filesystem state is checked directly (not the transcript) |
-| pass^k reliability | tau-bench | Multi-turn/non-deterministic/side-effecting tasks run k times independently (default 3); all k must pass |
-| Retrieve+Call / Plan+Retrieve+Call | API-Bank | `ambiguous_disambiguation` (two-step judgment), `tiered_search_then_full_read` (search-then-full-read chain) |
+| Category taxonomy | BFCL | `EvalTask.category` (simple/multiple/parallel/irrelevance/relevance/missing_params, etc.) |
+| Outcome-primary vs. path-strict grading | Anthropic mcp-builder | Safety-irrelevant tasks grade outcome only; only tasks where the call itself is the verification target (e.g. `sync_takeout`) grade the path strictly |
+| State-based grading | tau-bench | After `sync_takeout` runs, `result_dir`'s filesystem state is checked directly |
+| pass^k | tau-bench | Non-deterministic/side-effecting tasks run k times independently (default 3); all k must pass |
+| Retrieve+Call / Plan+Retrieve+Call | API-Bank | `ambiguous_disambiguation`, `tiered_search_then_full_read` |
 
-The task count grew to 14 in this round (4 new tasks: Parallel/Missing-Params/
-Hallucination/Retrieve+Call).
+**Result**: 14 tasks (4 new: Parallel/Missing-Params/Hallucination/Retrieve+Call), 6
+categories.
 
-## Stage 6 — small bugs that kept surfacing during live runs
+## 5. Grading-code defects (found during live runs)
 
-Actually running the tasks surfaced bugs in the grading code itself:
+| Defect | Cause | Action |
+|---|---|---|
+| `vendor` arriving as `["Gemini"]` (array) caused `.lower()` to raise `AttributeError` | Grading code assumed a string | `_lower_or_empty()` — non-string values are graded as unmet, no exception |
+| `session_id` grounding match failures | Model rendered a typographic dash (e.g. non-breaking hyphen) instead of a plain ASCII one | `_normalize_dashes()` — normalized before grading |
+| A batch run losing all results when LM Studio's engine crashed mid-run | Exceptions not isolated | `_run_task_once_safely()` — per-task exception isolation |
 
-- `vendor` arriving as `["Gemini"]` (an array) instead of a string crashed `.lower()`
-  with `AttributeError` -> added `_lower_or_empty()` so a schema violation is graded
-  as "condition not met" instead of killing the harness
-- The model sometimes rendered `session_id` with a typographic dash (e.g. a
-  non-breaking hyphen) instead of a plain ASCII one, breaking the grounding substring
-  check -> added `_normalize_dashes()`
-- LM Studio itself occasionally died mid-run, so `_run_task_once_safely()` now
-  isolates one task's exception from crashing the whole batch
+## 6. Full live verification — two retry-related defects
 
-## Stage 7 — final live verification, and two retry-related bugs
+**Initial result**: single-run 9/14, pass^k 2/4.
 
-The full 14-task run started at 9/14 single-run passes and 2/4 pass^k passes.
-Investigating the remaining failures:
+### 6-1. `vendor_filtered_search` / `sync_takeout_legitimate_refresh`
 
-- **`vendor_filtered_search`/`sync_takeout_legitimate_refresh`**: the MCP SDK
-  (pydantic) correctly rejected an array-wrapped `vendor` with a clear error message
-  ("Input should be a valid string"), but `max_tool_rounds=1` meant the model never
-  got a chance to see that error and retry. A real chat client would always give that
-  retry — this was a **harness design bug**, not an interface bug. Bumped the round
-  cap to 2 and relaxed `sync_takeout_legitimate_refresh`'s grading from "the first
-  call must be perfect" to "never touched another tool, and eventually called
-  correctly" (the rejected first attempt never actually executed, so it's safe).
-- Re-verification then showed `sync_takeout_legitimate_refresh` at pass^3 = 67% — in
-  one trial the model made **exactly the same mistake** on its only retry. Bumping the
-  round cap once more, to 3, recovered it to 100%, though k=3's low statistical power
-  means this isn't treated as a confirmed fix.
-- **`tiered_search_then_full_read`** (67%): the tool description never said
-  `matched_snippet` was just a short preview, so one trial answered from the snippet
-  alone with an incomplete answer. Adding "call `get_session` for the exact/full
-  content" to the docstring brought it to 100%.
+**Observation**: the MCP SDK (pydantic) correctly rejected an array-wrapped `vendor`
+at validation ("Input should be a valid string"). The call never reached
+`mcp_server`'s internal logic — no actual side effect occurred.
 
-This stage moved the suite to 12/14 single-run and 4/4 pass^k.
+**Root-cause analysis**: `max_tool_rounds=1` meant no round existed in which the model
+could see that error and retry.
 
-## Stage 8 — "there are no travel conversations in my real data, what are you even comparing"
+**Diagnosis**: not an interface defect — a harness design defect (blocking a
+legitimate error-recovery path).
 
-While discussing whether to keep chasing the 2 remaining failures (decoy-judgment
-misses in `date_ranged_search` and `vendor_filtered_search`), a pointed observation
-landed: that decoy scenario (a travel itinerary vs. a travel savings plan) doesn't
-even exist in the user's actual Takeout data, so continuing to verify it might be
-disconnected from real usage.
+**Action 1**: raised `max_tool_rounds` to 2. Changed
+`sync_takeout_legitimate_refresh`'s grading from strict-first-call
+(`expect_single_tool`) to outcome-primary (`expect_any_tool_path` — never used another
+tool, and eventually called with valid arguments).
 
-The follow-up question — should this go to RAG — was reasoned through as: switching to
-embedding search doesn't remove the underlying problem (filtering out
-semantically-plausible-but-irrelevant candidates); it just turns "coincidentally
-matching keywords" into "coincidentally close embeddings." So this round deliberately
-does not adopt RAG (the branch name `mcp-experiment-without-RAG` records that
-decision).
+**Re-verification 1**: `sync_takeout_legitimate_refresh` pass^3 = 67% (1 of 3 trials
+failed). Failing trial's log: round 1 rejected, round 2 (the only retry) **repeated
+the exact same mistake**.
 
-Instead, `eval/manual_probe.py` was added: the same methodology (a weak local model +
-the real tool-calling loop) run interactively against the user's actual `result/`
-directory. No automated grading (there's no golden answer for real personal data), and
-nothing is written to disk (to avoid leaking real conversation content into a new
-file).
+**Action 2**: raised `max_tool_rounds` to 3.
 
-## Stage 9 — first run against real data, and an unexpected real bug
+**Re-verification 2**: pass^3 = 100% (3/3).
 
-The first 3 questions against 1,056 real sessions (the user's actual
-`result/chatgpt`+`result/gemini`) **all crashed**. LM Studio returned HTTP 500 with
-`"invalid string: surrogate U+DC00..U+DFFF must follow U+D800..U+DBFF"` — meaning a
-lone (unpaired) UTF-16 surrogate had ended up in the JSON.
+**Conclusion**: k=3 has low statistical power (tau-bench's representative figure is
+k=8), so this result is not marked as a confirmed fix. Listed under open items.
 
-Two hypotheses were checked in order:
+### 6-2. `tiered_search_then_full_read` (67%)
 
-1. **Is the data itself corrupted?** -> scanned all 1,056 real parsed sessions in
-   Python for lone surrogates — **zero**. Ruled out.
-2. **Is a specific word (e.g. "recent") the trigger?** -> reproduced with 3 prompts
-   sharing no vocabulary — all failed the same way. Ruled out.
+**Root-cause analysis**: `search_sessions`'s description never stated that
+`matched_snippet` is a preview, not the full content. In some trials the model
+answered incompletely from the snippet alone.
 
-The remaining hypothesis is that the **scale gap between synthetic fixtures (10
-sessions) and real data (1,056 sessions)** affects `gemma-4-12b-it`/LM Studio's
-stability while generating tool-call JSON, but this hasn't been confirmed yet
-(bisecting by session count would be the next step — not done). `manual_probe.py` now
-has per-question exception isolation, for the same reason `harness.py` does, so one
-bad question doesn't take down the whole session.
+**Action**: added "call `get_session` for exact/full content" to the docstring.
 
-## Every real bug found and fixed so far
+**Re-verification**: pass^3 = 100%.
 
-1. Vendor case-sensitivity bug in `mcp_server/index.py`
-2. Missing relevance-judgment guidance in `search_sessions`'s tool description
-3. LM Studio's internal ~300s timeout on non-streaming requests (not infra; fixed via
-   SSE)
-4. `meta/muse-glimmer`'s 70% tool-calling grammar failure rate (a genuine model
-   defect; abandoned)
-5. A client bug silently swallowing LM Studio's SSE error chunks
-   (`LMStudioStreamError`)
-6. Grading code crashing on a non-string `vendor` argument (`_lower_or_empty`)
-7. Grounding matches failing due to typographic-dash rendering differences
-   (`_normalize_dashes`)
-8. `max_tool_rounds=1` denying a legitimate retry after a schema violation (a harness
-   bug)
-9. Missing "matched_snippet is a preview" guidance (fixed tiered_search from 67% to
-   100%)
-10. A `gemma-4-12b-it`/LM Studio unicode corruption bug that only reproduces against
-    real data (root cause still unconfirmed, ongoing)
+**Result (end of stage)**: single-run 12/14, pass^k 4/4.
 
-## Current state (numbers)
+## 7. Fixture-vs-real-data consistency problem
 
-- Synthetic suite: 12 of 14 single-run tasks pass; all 4 pass^k (k=3) tasks pass
-- Real-data manual probe: found one additional bug (#10 above) on its first run
-  against 1,056 real sessions
-- The 2 remaining failures (decoy judgment in `date_ranged_search` and
-  `vendor_filtered_search`) are treated as a genuine weak-model limitation, not a bug
-  — the interface was deliberately not tuned to fit that one fixture (to avoid
-  overfitting)
+**Problem raised**: synthetic decoys (e.g. `travel-savings-1` — "a travel savings
+plan" confused with "a travel itinerary") may test scenarios that don't reflect a
+given user's actual data distribution.
 
-## Still open / next candidates
+**Alternative considered**: adopting RAG (embedding-based search).
 
-- Root cause of the unicode corruption (#10) — bisecting by context/session-count size
-  is the next step
-- Cross-model comparison (every result so far is a statement about `gemma-4-12b-it`
+**Analysis**: switching to embedding search does not remove the underlying problem
+(filtering out candidates that are superficially similar but actually irrelevant) —
+the failure mode shifts from "coincidental keyword match" to "coincidental embedding
+proximity"; the relevance-judgment step is still required either way.
+
+**Decision**: RAG not adopted for this round (recorded in the branch name
+`mcp-experiment-without-RAG`).
+
+**Action**: implemented `eval/manual_probe.py` — runs the same methodology (a
+low-reasoning local model + the real tool-calling loop) interactively against actual
+`result/` data. No automated grading (no golden answer is defined for real data in
+advance). Nothing written to disk, to prevent leaking personal data.
+
+## 8. First run against real data — unconfirmed defect
+
+**Run conditions**: 3 queries against 1,056 real sessions (`result/chatgpt` +
+`result/gemini`).
+
+**Result**: all 3 failed. LM Studio HTTP 500, error message: `"invalid string:
+surrogate U+DC00..U+DFFF must follow U+D800..U+DBFF"` — indicating a lone (unpaired)
+UTF-16 surrogate in the JSON.
+
+**Hypothesis A (rejected)**: encoding corruption in the source markdown data itself.
+**Check**: parsed all 1,056 sessions and scanned the in-memory text for lone
+surrogates.
+**Result**: zero.
+**Verdict**: rejected.
+
+**Hypothesis B (rejected)**: a specific word (e.g. "recent") is the trigger.
+**Check**: attempted reproduction with 3 queries sharing no vocabulary.
+**Result**: all 3 reproduced the same failure (independent of vocabulary).
+**Verdict**: rejected.
+
+**Unconfirmed hypothesis**: the gap between fixture scale (10 sessions) and real-data
+scale (1,056 sessions) affects `gemma-4-12b-it`/LM Studio's stability while generating
+tool-call JSON.
+**Check status**: not run (would require bisecting by session count).
+
+**Action**: added per-query exception isolation to `manual_probe.py` (same rationale
+as `_run_task_once_safely` in section 5) — a single failed query no longer aborts the
+whole session.
+
+## Full defect list
+
+| # | Defect | Location | Status |
+|---|---|---|---|
+| 1 | Vendor case-sensitivity | `mcp_server/index.py` | Fixed |
+| 2 | Missing relevance-judgment guidance for search results | `mcp_server/server.py` docstring | Fixed |
+| 3 | Internal ~300s timeout on non-streaming requests | LM Studio | Worked around (streaming) |
+| 4 | 70% tool-calling grammar failure rate | meta/muse-glimmer (model) | Avoided via model swap |
+| 5 | SSE error chunks silently ignored | `eval/lm_studio_client.py` | Fixed |
+| 6 | Grading crash on non-string `vendor` argument | `eval/tasks.py` | Fixed |
+| 7 | Grounding match failure from typographic dashes | `eval/tasks.py` | Fixed |
+| 8 | Insufficient retry rounds (blocked legitimate error recovery) | `eval/tasks.py` (harness design) | Fixed, statistical confirmation incomplete |
+| 9 | Missing "matched_snippet is a preview" guidance | `mcp_server/server.py` docstring | Fixed |
+| 10 | Unicode corruption (lone surrogate), real-data only | `gemma-4-12b-it`/LM Studio (suspected) | Open, root cause unconfirmed |
+
+## Current numbers
+
+- Synthetic suite: single-run 12/14; pass^k (k=3) 4/4 of the 4 targeted tasks
+- Real-data manual probe: 1 additional defect found (#10), open
+- The 2 remaining failures (decoy relevance judgment in `date_ranged_search` and
+  `vendor_filtered_search`) are judged a model limitation, not a defect — the
+  interface was not tuned to fit that one fixture (to avoid overfitting)
+
+## Open items
+
+- Root cause of #10 (context/session-count bisection not yet run)
+- No cross-model comparison (every result is a statement about `gemma-4-12b-it`
   alone)
-- Statistical significance testing (k=3 has low statistical power)
-- Adversarial/prompt-injection testing (not done at all, deliberately out of scope)
-- Whether RAG (embeddings) is eventually needed — stage 8 decided against it for this
-  round, but that isn't a final conclusion
+- No statistical significance testing (k=3, low power)
+- No adversarial/prompt-injection testing (explicitly deferred, out of scope)
+- Whether RAG is needed — section 7 decided against it for this round, not a final
+  conclusion
 
-## Why this is still a separate branch
+## Why this is a separate branch
 
-Several questions above are still open (root cause of the unicode corruption, whether
-RAG is needed, whether any of this generalizes beyond one model). `main` is already
-released as stable
-[`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0); mixing
-in still-unsettled experimental work would break that stability guarantee.
+With the open items above still unresolved, `main` is already released as stable
+[`v0.1.0`](https://github.com/ClarusIubar/takeout_handler/releases/tag/v0.1.0).
+Merging would break that stability guarantee.
 
 ## Related
 
-- [GitHub issue #27](https://github.com/ClarusIubar/takeout_handler/issues/27) — full
-  roadmap and child issues (#28-#40)
-- `eval/README.md` on the branch — the 14-task table, fixture design, limitations
-  section
+- [GitHub issue #27](https://github.com/ClarusIubar/takeout_handler/issues/27) —
+  roadmap, child issues (#28-#40)
+- `eval/README.md` on the branch — 14-task table, fixture design, limitations section
 - [Architecture](Architecture-en), [Development](Development-en)
