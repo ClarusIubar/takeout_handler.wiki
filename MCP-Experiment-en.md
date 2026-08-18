@@ -379,10 +379,52 @@ simply wrong (a normal weak-model error, not a design defect); the other was a n
 grading marker gap ("적절하지 않습니다"-style exclusion phrasing wasn't in the marker
 list) — added and fixed. Net result: roughly 9 of 10 trials now resolve correctly.
 
-**Conclusion**: hunting for improved wording through trial and error didn't work;
-grounding the fix in the primary-source technique that matches this exact failure
-mode did. "Verify" alone wasn't enough — forcing an explicit judgment on what was
-verified was the actual missing piece.
+**Conclusion (at the time)**: hunting for improved wording through trial and error
+didn't work; grounding the fix in the primary-source technique that matches this exact
+failure mode did. "Verify" alone wasn't enough — forcing an explicit judgment on what
+was verified was the actual missing piece.
+
+---
+
+### ⚠️ Correction — all of section 11 was reverted (commit 470dac0)
+
+The conclusion above is **wrong**. What was recorded as an improvement was overfitting.
+
+**Why**: `eval/harness.py`'s `SYSTEM_PROMPT` is **not a shipping surface**. A real MCP
+client connecting to this server receives only `mcp_server/server.py`'s tool
+descriptions; the harness system prompt exists solely inside `eval/`. So section 11's
+"0/5 -> 9/10 improvement" **changed the score without changing the product at all**,
+and what moved the score was telling the model, in increasing detail, what the grader
+checks for:
+
+- "items that superficially match but are actually irrelevant may be mixed in" -> tells it decoys exist
+- "if 2+ candidates, verify all of them with get_session" -> tells it the expected tool path
+- "judge 'is this relevant: yes/no'" -> tells it the exact judgment shape the grader looks for
+
+This is fixing the **measuring instrument (the harness prompt) to pass its own
+measurement**, rather than the thing under measurement (the tool interface). The ReAct
+citation is valid as a technique, but it was applied in the wrong place — an eval-only
+prompt instead of the tool descriptions that actually ship.
+
+**Reverted**: all added `SYSTEM_PROMPT` wording; `keyword_search`'s `max_tool_rounds`
+3 -> 2 (the bump only existed to absorb the extra calls that wording caused); the 3
+unit tests that pinned the prompt wording. TSK-002-17, which patched the verdict text
+leaking into user-visible answers, was an artifact of the same change and was reverted
+and closed alongside it.
+
+**Kept**: the `"적절하지"` marker in `excludes()`. That fixed a grader false negative —
+it was failing answers that correctly excluded a decoy — which is grading correctness,
+not a hint to the model.
+
+**The original problem is unresolved**: the behavior of listing decoys as answers
+without verifying is still present (#55 reopened). The right approach is to fix the
+tool descriptions that actually ship, and before that, to strip the prompt down to a
+neutral baseline — including the older hint inherited from earlier rounds — and
+re-measure the true baseline (TSK-002-18).
+
+**Lesson**: a rising pass rate and a better product are not the same thing. Check
+which surface was changed — and whether that surface actually reaches the user —
+before calling it an improvement.
 
 ## Full defect list
 
@@ -402,7 +444,7 @@ verified was the actual missing piece.
 | 12 | "아니" marker missed "아닙니다" (irregular conjugation) | `eval/tasks.py` (`excludes()`) | Fixed |
 | 13 | Exclusion signal landing outside the window (80 chars) went undetected | `eval/tasks.py` (`excludes()`) | Fixed (widened to 160) |
 | 14 | `date_ranged_search`'s prompt read more broadly than the fixture intended | `eval/tasks.py` (prompt wording) | Fixed |
-| 15 | Verification happened but wasn't used for judgment — no explicit reasoning step between tool result and answer | `eval/harness.py` (`SYSTEM_PROMPT`) | Fixed (explicit ReAct-style verdict requirement) |
+| 15 | Verification happened but wasn't used for judgment | Model behavior | **Open** — section 11 recorded a `SYSTEM_PROMPT` fix, but that surface doesn't ship, so it was overfitting and got reverted (470dac0). #55 reopened |
 | 16 | "적절하지 않다"-style exclusion phrasing missing from the marker list | `eval/tasks.py` (`excludes()`) | Fixed |
 
 ## Current numbers
@@ -411,9 +453,13 @@ verified was the actual missing piece.
   flipped to PASS (confirmed on both models) — the "12/14" figure from sections 7-8 is
   stale and will be updated in the next full re-verification pass
 - Real-data manual probe: 1 additional defect found (#10), open
-- No decoy-relevance failures remain — all were harness/grading/prompt/system-prompt
-  defects that have since been fixed (see sections 10-11; the earlier "model
-  limitation" verdict is corrected)
+- **These numbers are not trustworthy** — see the section 11 correction. Section 11's
+  `SYSTEM_PROMPT` tuning was reverted (470dac0), so pass rates measured under it are
+  void. A full re-measurement with the reverted prompt has not been run yet (planned
+  as TSK-002-18). Treat the figures in this document as indicative only until then.
+- The decoy failures fixed in section 10 (harness round cap, grading logic, prompt
+  ambiguity) are genuine fixes — those were grader/fixture defects, valid regardless
+  of shipping surface. Only section 11's "and the last one is solved too" claim is void.
 
 ## Open items
 
@@ -426,10 +472,16 @@ verified was the actual missing piece.
   conclusion
 - `excludes()`'s marker list was built from observed cases and may not be exhaustive —
   other models or phrasings could still surface new gaps
-- Even after section 11's explicit-verdict instruction, the small remaining failure
-  rate (roughly 1 in 10) is the model producing an actual yes/no judgment that's
-  simply wrong — not an interface/harness defect, a genuine model-reliability limit to
-  keep watching via pass^k
+- **Listing decoys as answers without verifying (#55)** — section 11 recorded this as
+  solved, but that fix was overfitting and was reverted (470dac0). Reopened, unresolved.
+- **Harness prompt contamination** — even after the revert, `SYSTEM_PROMPT` still
+  carries a hint inherited from earlier rounds ("items that superficially match but are
+  actually irrelevant may be mixed in..."). That also tells the model decoys exist, so
+  it's the same class of contamination. Stripping it to a neutral baseline and
+  re-measuring the true baseline is TSK-002-18.
+- **Suite too small to generalize** — 1-2 tasks per category means a single flip swings
+  a category's rate between 100% and 0%. And `category` is never serialized or printed
+  in reports, so per-category aggregates don't exist at all (TSK-002-19).
 
 ## Why this is a separate branch
 
