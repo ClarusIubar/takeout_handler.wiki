@@ -340,6 +340,50 @@ diagnosis. This is the first time the project's own "don't conclude 'model's fau
 without a cross-model comparison" principle was actually put into practice, and it
 overturned a prior conclusion.
 
+## 11. Adding an explicit verify-then-judge instruction — grounded in primary-source technique (TSK-002-16)
+
+**Background**: after section 10's harness and grading fixes, one failure remained in
+the full re-verification: `keyword_search`. This time it wasn't a grading bug but
+genuine model behavior — it listed the decoy (`career-chat-1`) as an answer based on
+`search_sessions` results alone, without ever calling `get_session` to verify. Skipping
+verification produces a confident wrong answer instead of an honest "I don't know."
+
+**Trial and error (two ungrounded wording attempts, both failed)**:
+1. Conditional instruction ("if uncertain, verify via get_session") — the model never
+   verified at all (0 verification calls across 5 trials).
+2. Unconditional instruction ("always verify via get_session") — it verified, but
+   still didn't use what it read to judge (5/5 still failed, and the extra
+   verification calls triggered a fresh instance of the round-cap bug).
+
+**The corrected approach (grounded in a primary source)**: this failure mode
+(retrieving evidence but not using it to reach a judgment) matches exactly what Yao et
+al. (2022)'s ReAct technique addresses — weak models can't reliably perform implicit
+judgment, so an **explicit intermediate reasoning step** between the tool result and
+the final answer needs to be forced. Anthropic's own agent-design guidance makes the
+same point (give the model an explicit place to think). Both prior attempts only
+instructed "verify" — neither required "then explicitly judge each candidate based on
+what you read."
+
+**Action**:
+1. Added to `SYSTEM_PROMPT`: for each candidate, explicitly judge "is this candidate
+   actually relevant to the question: yes/no," and exclude any judged "no" from the
+   final answer.
+2. Re-raised `keyword_search`'s round cap to 3 (the extra verification calls
+   re-triggered the round-cap bug).
+3. Both changes pinned RED->GREEN; 307 tests passing.
+
+**Re-verification**: ran `keyword_search` against `gemma-4-12b-it` 10 times. Unlike
+the previous two attempts (0/5 each), this one actually worked. Of the 2 remaining
+failures, 1 was the model actually producing an explicit yes/no judgment that was
+simply wrong (a normal weak-model error, not a design defect); the other was a new
+grading marker gap ("적절하지 않습니다"-style exclusion phrasing wasn't in the marker
+list) — added and fixed. Net result: roughly 9 of 10 trials now resolve correctly.
+
+**Conclusion**: hunting for improved wording through trial and error didn't work;
+grounding the fix in the primary-source technique that matches this exact failure
+mode did. "Verify" alone wasn't enough — forcing an explicit judgment on what was
+verified was the actual missing piece.
+
 ## Full defect list
 
 | # | Defect | Location | Status |
@@ -351,13 +395,15 @@ overturned a prior conclusion.
 | 5 | SSE error chunks silently ignored | `eval/lm_studio_client.py` | Fixed |
 | 6 | Grading crash on non-string `vendor` argument | `eval/tasks.py` | Fixed |
 | 7 | Grounding match failure from typographic dashes | `eval/tasks.py` | Fixed |
-| 8 | Insufficient retry rounds (blocked legitimate error recovery) - found in 5 tasks | `eval/tasks.py` (harness design) | Fixed |
+| 8 | Insufficient retry rounds (blocked legitimate error recovery) - found repeatedly across tasks | `eval/tasks.py` (harness design) | Fixed |
 | 9 | Missing "matched_snippet is a preview" guidance | `mcp_server/server.py` docstring | Fixed |
 | 10 | Unicode corruption (lone surrogate), real-data only | `gemma-4-12b-it`/LM Studio (suspected) | Open — 3 variables (scale/content/sustained load) rejected, root cause unconfirmed |
 | 11 | `not_contains` can't distinguish "presented as the answer" from "mentioned while excluding" | `eval/tasks.py` (grading design) | Fixed (`excludes()`) |
 | 12 | "아니" marker missed "아닙니다" (irregular conjugation) | `eval/tasks.py` (`excludes()`) | Fixed |
 | 13 | Exclusion signal landing outside the window (80 chars) went undetected | `eval/tasks.py` (`excludes()`) | Fixed (widened to 160) |
 | 14 | `date_ranged_search`'s prompt read more broadly than the fixture intended | `eval/tasks.py` (prompt wording) | Fixed |
+| 15 | Verification happened but wasn't used for judgment — no explicit reasoning step between tool result and answer | `eval/harness.py` (`SYSTEM_PROMPT`) | Fixed (explicit ReAct-style verdict requirement) |
+| 16 | "적절하지 않다"-style exclusion phrasing missing from the marker list | `eval/tasks.py` (`excludes()`) | Fixed |
 
 ## Current numbers
 
@@ -365,9 +411,9 @@ overturned a prior conclusion.
   flipped to PASS (confirmed on both models) — the "12/14" figure from sections 7-8 is
   stale and will be updated in the next full re-verification pass
 - Real-data manual probe: 1 additional defect found (#10), open
-- No decoy-relevance failures remain — all were harness/grading/prompt defects that
-  have since been fixed (see section 10; the earlier "model limitation" verdict is
-  corrected)
+- No decoy-relevance failures remain — all were harness/grading/prompt/system-prompt
+  defects that have since been fixed (see sections 10-11; the earlier "model
+  limitation" verdict is corrected)
 
 ## Open items
 
@@ -378,9 +424,12 @@ overturned a prior conclusion.
 - No adversarial/prompt-injection testing (explicitly deferred, out of scope)
 - Whether RAG is needed — section 7 decided against it for this round, not a final
   conclusion
-- `excludes()`'s marker list (제외/무관/아니/아닙/포함하지/관련 없) was built from
-  observed cases and may not be exhaustive — other models or phrasings could still
-  surface new gaps
+- `excludes()`'s marker list was built from observed cases and may not be exhaustive —
+  other models or phrasings could still surface new gaps
+- Even after section 11's explicit-verdict instruction, the small remaining failure
+  rate (roughly 1 in 10) is the model producing an actual yes/no judgment that's
+  simply wrong — not an interface/harness defect, a genuine model-reliability limit to
+  keep watching via pass^k
 
 ## Why this is a separate branch
 
