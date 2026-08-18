@@ -218,6 +218,55 @@ tool-call JSON.
 as `_run_task_once_safely` in section 5) — a single failed query no longer aborts the
 whole session.
 
+## 9. Attempt to root-cause #10 — all three variables rejected (TSK-002-14)
+
+**Hypothesis 1**: session-count scale (10 synthetic vs. 1,056 real) is the cause.
+
+**Method**: built temporary `result_dir`s from randomly-sampled N real sessions
+(10/100/300/600/1,056) and re-ran section 8's 3 crash-triggering queries at each N.
+
+**Result**: all 15 trials succeeded. N=1,056 (the exact same full dataset that
+crashed 3/3 originally) also passed 3/3 this time. N=600 hit one unrelated error
+(`fetch failed`, network/connection-level) — not the original bug.
+
+**Verdict**: rejected.
+
+**Hypothesis 2**: content heterogeneity in real data (multi-script mixing) is the
+cause.
+
+**Pre-check**: scanned all 1,056 real sessions and found 102 containing Han/Hiragana/
+Katakana characters mixed into Korean text (fortune-telling terminology, Japanese
+phrases — content that naturally occurs in real conversation but has no equivalent in
+the synthetic fixtures).
+
+**Method**: built a small `result_dir` from only 20 of those mixed-script sessions and
+ran 3 rounds x 3 queries = 9 trials.
+
+**Result**: all 9 trials succeeded.
+
+**Verdict**: rejected.
+
+**Hypothesis 3**: sustained load / cumulative request count (a pattern similar to the
+LM Studio instability confirmed in section 2 — the original crash happened after
+`manual_probe.py` had already been exchanging requests for a while, whereas the
+hypothesis 1/2 re-tests all started from a freshly-loaded model with only a handful of
+requests sent).
+
+**Method**: fired 40 requests back-to-back in one continuous process against the full
+real dataset (5 queries cycled, ~34 minutes / 2,027s).
+
+**Result**: all 40 trials succeeded.
+
+**Verdict**: rejected.
+
+**Overall conclusion**: 64 total trials across three variables (scale / content
+heterogeneity / sustained load), zero reproductions of the original bug. The bug
+itself was real (the original logs and error message are on record), but repeated
+trials found no correlation with any of the three candidate variables tried — root
+cause remains unconfirmed. Provisionally classified as a very-low-frequency
+non-deterministic event; further variable-hunting is closed out for this round (the
+marginal value of repeating the same logic keeps dropping).
+
 ## Full defect list
 
 | # | Defect | Location | Status |
@@ -231,7 +280,7 @@ whole session.
 | 7 | Grounding match failure from typographic dashes | `eval/tasks.py` | Fixed |
 | 8 | Insufficient retry rounds (blocked legitimate error recovery) | `eval/tasks.py` (harness design) | Fixed, statistical confirmation incomplete |
 | 9 | Missing "matched_snippet is a preview" guidance | `mcp_server/server.py` docstring | Fixed |
-| 10 | Unicode corruption (lone surrogate), real-data only | `gemma-4-12b-it`/LM Studio (suspected) | Open, root cause unconfirmed |
+| 10 | Unicode corruption (lone surrogate), real-data only | `gemma-4-12b-it`/LM Studio (suspected) | Open — 3 variables (scale/content/sustained load) rejected, root cause unconfirmed |
 
 ## Current numbers
 
@@ -243,7 +292,9 @@ whole session.
 
 ## Open items
 
-- Root cause of #10 (context/session-count bisection not yet run)
+- Root cause of #10 (section 9 rejected scale/content-heterogeneity/sustained-load —
+  0 reproductions across 64 trials; provisionally classified as very-low-frequency
+  non-deterministic, further variable-hunting closed for this round)
 - No cross-model comparison (every result is a statement about `gemma-4-12b-it`
   alone)
 - No statistical significance testing (k=3, low power)
@@ -260,6 +311,6 @@ Merging would break that stability guarantee.
 ## Related
 
 - [GitHub issue #27](https://github.com/ClarusIubar/takeout_handler/issues/27) —
-  roadmap, child issues (#28-#40)
+  roadmap, child issues (#28-#40, #53)
 - `eval/README.md` on the branch — 14-task table, fixture design, limitations section
 - [Architecture](Architecture-en), [Development](Development-en)
