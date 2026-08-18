@@ -426,6 +426,67 @@ re-measure the true baseline (TSK-002-18).
 which surface was changed — and whether that surface actually reaches the user —
 before calling it an improvement.
 
+## 12. Establishing the model-selection rationale — an upper/lower bracket (TSK-002-18)
+
+**Background**: after reverting section 11, the behavioral guidance was placed only on
+the shipping surface (the tool description) and re-measured under a neutral prompt.
+The result exposed a hole in this experiment's own methodology.
+
+**Measured (identical code, identical tool description, identical neutral prompt,
+`keyword_search`)**:
+
+| Model | Passed | `get_session` verification calls |
+|---|---|---|
+| `gemma-4-12b-it` (12B) | 0/5 | 0/5 — never once |
+| `qwen/qwen3.8-27b` (27B) | 3/3 | 3/3 — read both candidates every time, excluded the decoy correctly |
+
+With no harness hint at all, qwen read both candidates via `get_session` off the tool
+description alone and excluded `career-chat-1` on the grounds that asyncio is
+mentioned but isn't what the conversation is about. So **both the delivery channel
+(tool descriptions) and its content are fine** — gemma simply can't follow them.
+
+**The methodological hole this exposed**: until now `eval/README.md` justified model
+choice with the upper-bound argument only — "a strong model papers over vague
+descriptions with raw reasoning, so use a weak one." With only that argument, **a weak
+model's failure reads as an interface defect**. That is exactly the misreading that
+produced section 11's overfitting: a correct interface was "fixed" because a weak
+model failed against it.
+
+**The rationale now established — model capability distorts measurement in both
+directions**:
+- **Upper bound**: the model **masks** interface defects -> false negative (defective
+  but passes).
+- **Lower bound**: the model makes a **correct** interface look defective -> false
+  positive (fine but fails).
+
+No single model can adjudicate either way. The point where the two models diverge is
+itself the diagnostic signal:
+
+| gemma (lower-bound probe) | qwen (upper-bound reference) | Verdict |
+|---|---|---|
+| fail | fail | likely a genuine interface defect -> fix it |
+| fail | pass | model limitation -> do not touch the interface (section 11 was here) |
+| pass | pass | interface fine, though upper-bound masking remains possible |
+
+**Operating rule**: the default model stays `gemma-4-12b-it` (a lower-bound probe is
+this eval's original purpose). But **a gemma-only failure is not treated as evidence
+of an interface defect until cross-checked.** `qwen/qwen3.8-27b` does not replace
+gemma; it is the other side of the bracket.
+
+**Why the smaller same-family `gemma-4-e4b-it` is not used**: it's available locally
+with `tool_use` declared, but it isn't a target. Honestly stated: it wasn't ruled out
+after deliberation — it simply wasn't considered, and only the measurement above
+supplies a real reason. `gemma-4-12b-it` already sits at or below the lower bound
+(0/5), so a smaller model of the same family would violate the bound more deeply and
+only add false positives — measuring the model's incapacity rather than interface
+quality. A lower-bound probe isn't "the weaker the better"; it has to be **weak enough
+to expose defects while still capable of following a correct interface**.
+
+**Side effect**: `eval/README.md`'s "no cross-model comparison, deferred" wording is
+now stale — it was actually performed. What remains is that only two axes exist and
+there's still no formal matrix run across the whole suite (these were one-off
+diagnostics on individual problem tasks).
+
 ## Full defect list
 
 | # | Defect | Location | Status |
@@ -444,7 +505,7 @@ before calling it an improvement.
 | 12 | "아니" marker missed "아닙니다" (irregular conjugation) | `eval/tasks.py` (`excludes()`) | Fixed |
 | 13 | Exclusion signal landing outside the window (80 chars) went undetected | `eval/tasks.py` (`excludes()`) | Fixed (widened to 160) |
 | 14 | `date_ranged_search`'s prompt read more broadly than the fixture intended | `eval/tasks.py` (prompt wording) | Fixed |
-| 15 | Verification happened but wasn't used for judgment | Model behavior | **Open** — section 11 recorded a `SYSTEM_PROMPT` fix, but that surface doesn't ship, so it was overfitting and got reverted (470dac0). #55 reopened |
+| 15 | Verification happened but wasn't used for judgment | `gemma-4-12b-it` model limitation | **Judged not an interface defect** (section 12) — qwen handles the same interface 3/3. Section 11's `SYSTEM_PROMPT` fix was overfitting and was reverted (470dac0) |
 | 16 | "적절하지 않다"-style exclusion phrasing missing from the marker list | `eval/tasks.py` (`excludes()`) | Fixed |
 
 ## Current numbers
@@ -455,8 +516,9 @@ before calling it an improvement.
 - Real-data manual probe: 1 additional defect found (#10), open
 - **These numbers are not trustworthy** — see the section 11 correction. Section 11's
   `SYSTEM_PROMPT` tuning was reverted (470dac0), so pass rates measured under it are
-  void. A full re-measurement with the reverted prompt has not been run yet (planned
-  as TSK-002-18). Treat the figures in this document as indicative only until then.
+  void. Section 12 re-measured only `keyword_search` under the neutral prompt (gemma
+  0/5, qwen 3/3); **a full 14-task re-measurement has not been run**. Treat the
+  suite-level figures in this document as indicative only until then.
 - The decoy failures fixed in section 10 (harness round cap, grading logic, prompt
   ambiguity) are genuine fixes — those were grader/fixture defects, valid regardless
   of shipping surface. Only section 11's "and the last one is solved too" claim is void.
@@ -472,13 +534,15 @@ before calling it an improvement.
   conclusion
 - `excludes()`'s marker list was built from observed cases and may not be exhaustive —
   other models or phrasings could still surface new gaps
-- **Listing decoys as answers without verifying (#55)** — section 11 recorded this as
-  solved, but that fix was overfitting and was reverted (470dac0). Reopened, unresolved.
-- **Harness prompt contamination** — even after the revert, `SYSTEM_PROMPT` still
-  carries a hint inherited from earlier rounds ("items that superficially match but are
-  actually irrelevant may be mixed in..."). That also tells the model decoys exist, so
-  it's the same class of contamination. Stripping it to a neutral baseline and
-  re-measuring the true baseline is TSK-002-18.
+- **Listing decoys as answers without verifying (#55)** — section 12 judged this a
+  `gemma-4-12b-it` **model limitation, not an interface defect** (qwen handles the same
+  interface 3/3). Nothing further to fix on the interface side; as long as this model
+  serves as the lower-bound probe, the task stays failing — which is the probe working
+  as intended.
+- **Harness prompt contamination** — resolved in section 12's re-measurement: the
+  tool-specific caveat was removed from `SYSTEM_PROMPT` and consolidated into the
+  shipping tool description. What remains in `SYSTEM_PROMPT` is generic agent guidance
+  only. `tests/unit/test_eval_prompt_surface_separation.py` pins this split.
 - **Suite too small to generalize** — 1-2 tasks per category means a single flip swings
   a category's rate between 100% and 0%. And `category` is never serialized or printed
   in reports, so per-category aggregates don't exist at all (TSK-002-19).
