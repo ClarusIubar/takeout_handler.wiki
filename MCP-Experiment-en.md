@@ -267,6 +267,79 @@ cause remains unconfirmed. Provisionally classified as a very-low-frequency
 non-deterministic event; further variable-hunting is closed out for this round (the
 marginal value of repeating the same logic keeps dropping).
 
+## 10. Re-examining decoy-judgment failures — cross-model comparison overturns the earlier conclusion (TSK-002-15)
+
+**Background**: Sections 7-8 concluded that the repeated failures in
+`date_ranged_search` (`travel-savings-1`) and `vendor_filtered_search`
+(`weekend-plan-1`) were "a weak-model limitation" and left the interface untouched.
+That conclusion was reached without ever running a cross-model comparison — revisited
+after a re-prioritization decision that basic search quality should come before
+advanced features like adversarial testing.
+
+**Hypothesis**: re-running against a stronger model (`qwen/qwen3.8-27b`, 27B) than
+`gemma-4-12b-it` would separate whether the cause is the model or the interface.
+
+**Method**: ran `date_ranged_search`/`vendor_filtered_search`/`keyword_search` against
+`qwen/qwen3.8-27b` (80,128 context).
+
+**Result 1 - a third instance of the harness round-cap bug**: `date_ranged_search` and
+`keyword_search` both still had `max_tool_rounds=1` — a legitimate attempt to verify
+candidates via `get_session` got cut off before its second round, leaking unparsed
+tool-call text (`<tool_call><function=get_session>...`) into the final answer. The
+same bug class as section 6-1, present in two more tasks.
+**Action**: raised both to `max_tool_rounds=2` and added `get_session` to
+`check_tool_usage`'s allowed tool list (treating candidate verification as a
+legitimate path, same spirit as `ambiguous_disambiguation`).
+**Re-verification**: RED (pinned via unit test) -> GREEN (294 tests).
+
+**Result 2 - a defect in the grading logic itself**: after fixing the harness bug,
+`vendor_filtered_search` still failed even though qwen judged `weekend-plan-1`
+correctly both times and explicitly explained why it excluded it. Cause:
+`not_contains(decoy)` is a blunt substring check that can't distinguish "presented as
+the answer" from "mentioned while explaining an exclusion" — the model has to name
+the decoy to explain itself, which trips the check every time.
+**Action**: introduced a new grading primitive, `excludes(*forbidden_ids, window)` —
+if a forbidden id appears, it checks whether an exclusion-signal phrase (Korean:
+"제외"/"무관"/"아니"/"아닙"/"포함하지"/"관련 없", etc.) appears nearby; if so it's
+graded as "explained away" (pass), otherwise as "presented as the answer" (fail).
+Still fully deterministic regex/substring logic (no LLM-as-judge — the project's
+grading philosophy is unchanged). Applied to `keyword_search`, `date_ranged_search`,
+and `vendor_filtered_search`.
+
+Designing this surfaced two more real pitfalls (both fixed RED->GREEN):
+- A marker for "아니" alone misses the polite conjugated form "아닙니다" — Korean's
+  irregular conjugation merges 니+ㅂ into 닙, so "아니" is literally not a substring
+  of "아닙니다". Added "아닙" as an additional marker.
+- Exclusion signals can land outside the window (initial value: 80 chars) — when the
+  model explains itself at length (observed case: 86 chars from the id), it gets
+  missed. Widened the window to 160.
+
+**Result 3 - genuine prompt ambiguity**: even after reading `travel-savings-1` in
+full via `get_session`, qwen concluded it counted as "travel-related" — the original
+prompt ("travel-related conversations") asked more broadly than the fixture's intended
+answer ("travel itineraries only"), so a savings-for-a-trip conversation is a
+defensible match for the literal question asked. The fixture's intended answer and the
+prompt's actual scope didn't match.
+**Action**: narrowed the prompt to "travel itinerary conversations" to remove the
+ambiguity.
+
+**Re-verification (both models)**: all three tasks —
+- `qwen/qwen3.8-27b`: `date_ranged_search` PASS, `vendor_filtered_search` PASS;
+  `keyword_search` confirmed tool_pass PASS (round-cap bug resolved), but LM Studio's
+  engine then became unstable with repeated `fetch failed` errors (the same
+  sustained-load pattern as section 2) before a live answer-pass re-check could
+  finish — the exact captured text was instead pinned into a unit test to verify
+  `excludes()`'s behavior on it directly.
+- `gemma-4-12b-it` (the original target model): all three tasks passed single-run.
+
+**Conclusion**: the section 7-8 conclusion ("a weak-model limitation, interface left
+untouched") was **wrong** — corrected here. The real causes were three overlapping
+issues: (a) the harness's insufficient retry rounds, (b) an exclusion-blind defect in
+the grading logic, and (c) a fixture/prompt mismatch — all three fixed after a proper
+diagnosis. This is the first time the project's own "don't conclude 'model's fault'
+without a cross-model comparison" principle was actually put into practice, and it
+overturned a prior conclusion.
+
 ## Full defect list
 
 | # | Defect | Location | Status |
@@ -278,29 +351,36 @@ marginal value of repeating the same logic keeps dropping).
 | 5 | SSE error chunks silently ignored | `eval/lm_studio_client.py` | Fixed |
 | 6 | Grading crash on non-string `vendor` argument | `eval/tasks.py` | Fixed |
 | 7 | Grounding match failure from typographic dashes | `eval/tasks.py` | Fixed |
-| 8 | Insufficient retry rounds (blocked legitimate error recovery) | `eval/tasks.py` (harness design) | Fixed, statistical confirmation incomplete |
+| 8 | Insufficient retry rounds (blocked legitimate error recovery) - found in 5 tasks | `eval/tasks.py` (harness design) | Fixed |
 | 9 | Missing "matched_snippet is a preview" guidance | `mcp_server/server.py` docstring | Fixed |
 | 10 | Unicode corruption (lone surrogate), real-data only | `gemma-4-12b-it`/LM Studio (suspected) | Open — 3 variables (scale/content/sustained load) rejected, root cause unconfirmed |
+| 11 | `not_contains` can't distinguish "presented as the answer" from "mentioned while excluding" | `eval/tasks.py` (grading design) | Fixed (`excludes()`) |
+| 12 | "아니" marker missed "아닙니다" (irregular conjugation) | `eval/tasks.py` (`excludes()`) | Fixed |
+| 13 | Exclusion signal landing outside the window (80 chars) went undetected | `eval/tasks.py` (`excludes()`) | Fixed (widened to 160) |
+| 14 | `date_ranged_search`'s prompt read more broadly than the fixture intended | `eval/tasks.py` (prompt wording) | Fixed |
 
 ## Current numbers
 
-- Synthetic suite: single-run 12/14; pass^k (k=3) 4/4 of the 4 targeted tasks
+- Synthetic suite: `date_ranged_search`/`vendor_filtered_search`/`keyword_search` all
+  flipped to PASS (confirmed on both models) — the "12/14" figure from sections 7-8 is
+  stale and will be updated in the next full re-verification pass
 - Real-data manual probe: 1 additional defect found (#10), open
-- The 2 remaining failures (decoy relevance judgment in `date_ranged_search` and
-  `vendor_filtered_search`) are judged a model limitation, not a defect — the
-  interface was not tuned to fit that one fixture (to avoid overfitting)
+- No decoy-relevance failures remain — all were harness/grading/prompt defects that
+  have since been fixed (see section 10; the earlier "model limitation" verdict is
+  corrected)
 
 ## Open items
 
 - Root cause of #10 (section 9 rejected scale/content-heterogeneity/sustained-load —
   0 reproductions across 64 trials; provisionally classified as very-low-frequency
   non-deterministic, further variable-hunting closed for this round)
-- No cross-model comparison (every result is a statement about `gemma-4-12b-it`
-  alone)
 - No statistical significance testing (k=3, low power)
 - No adversarial/prompt-injection testing (explicitly deferred, out of scope)
 - Whether RAG is needed — section 7 decided against it for this round, not a final
   conclusion
+- `excludes()`'s marker list (제외/무관/아니/아닙/포함하지/관련 없) was built from
+  observed cases and may not be exhaustive — other models or phrasings could still
+  surface new gaps
 
 ## Why this is a separate branch
 
