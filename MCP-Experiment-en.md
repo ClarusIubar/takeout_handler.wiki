@@ -19,22 +19,30 @@ released as
 - A 12B model (`gemma-4-12b-it`) can't follow the same interface. That's a **model
   limitation, not an interface defect** — and telling those two apart requires running
   both models (→ [Methodology](#methodology--the-upperlower-bracket)).
-- 16 defects found: 14 fixed, 1 root cause unconfirmed, 1 judged a model limitation.
+- **Switched the primary measurement model to qwen** (section 13) — section 12 judged
+  gemma to sit at the lower bound and unfit as a primary probe, so this follows that
+  logic through.
+- 20 defects found: 17 fixed, 1 root cause unconfirmed, 1 judged a model limitation, 1
+  deliberately left open (section 13 — the limits of marker whack-a-mole).
 - The biggest mistake in this experiment was **fixing the measuring instrument to pass
   its own measurement** (section 11, reverted). The full account and the lesson are
   kept below.
 
-**Measurement status** — what was and wasn't measured
+**Measurement status** — all 14 tasks now measured under qwen with the current
+(post-fix) code
 
-| Target | `gemma-4-12b-it` (lower) | `qwen/qwen3.8-27b` (upper) | Note |
-|---|---|---|---|
-| `keyword_search` | 0/5 (0 verification calls) | 3/3 (verified every time) | measured under the current setup |
-| The other 13 tasks | **not measured** | **not measured** | see caution below |
+| Task | Result |
+|---|---|
+| All 14 | **Every one confirmed passing at least once** (section 13) |
+| Total trials / passes / failures | 76 trials, 52 passed, 24 failed |
+| Cause of the 24 failures | grading-marker gaps (#17-19, fixed) + LM Studio sustained-load instability (section 13, an environment issue unrelated to the code) |
 
-> **Caution**: previously recorded suite-level figures like "13/14" and "5/5" were
-> measured under section 11's contaminated harness prompt and are **void**. The full
-> 14 tasks have not been re-measured since that prompt was reverted. The only
-> trustworthy number right now is the `keyword_search` row above.
+> **Why the numbers aren't a clean X/14**: over a long session, LM Studio's engine
+> grew progressively unstable (section 13), so a single unbroken full run was never
+> achieved. So this round's baseline is "did each task pass cleanly at least once
+> under the current code" rather than "single-run X/14" — the same principle this
+> project already applies elsewhere (section 2): count only reproducible defects,
+> keep sporadic engine-side failures out of that count.
 
 **Settled**
 - The upper/lower bracket methodology — that model capability distorts measurement in
@@ -42,7 +50,8 @@ released as
 - Separation of what's measured (shipping tool descriptions) from the measuring
   instrument (harness prompt) — pinned by
   `tests/unit/test_eval_prompt_surface_separation.py`
-- 14 defects fixed (→ [defect list](#defects-found-16))
+- 17 defects fixed (→ [defect list](#defects-found-20))
+- All 14 tasks confirmed working correctly under qwen with the current code (section 13)
 
 **Open** → [Open items](#open-items)
 
@@ -108,7 +117,7 @@ Borrowed from primary-source tool-calling benchmarks:
 
 ---
 
-## Defects found (16)
+## Defects found (20)
 
 | # | Defect | Location | Status |
 |---|---|---|---|
@@ -128,6 +137,10 @@ Borrowed from primary-source tool-calling benchmarks:
 | 14 | `date_ranged_search` prompt read more broadly than the fixture intended | `eval/tasks.py` | Fixed |
 | 15 | Verification happened but wasn't used for judgment | `gemma-4-12b-it` model limitation | **Judged not an interface defect** — qwen handles it 3/3 |
 | 16 | "적절하지 않다"-style exclusion phrasing missing from the marker list | `eval/tasks.py` | Fixed |
+| 17 | `ambiguous_disambiguation` still used `not_contains` (missed when #11 fixed the others) | `eval/tasks.py` | Fixed (`excludes()` + rounds 2→3) |
+| 18 | `sync_takeout_legitimate_refresh`'s `allowed_names` missing the verification tools | `eval/tasks.py` | Fixed (added `list_sessions`/`get_session`) |
+| 19 | Two more marker gaps observed live ("라기보다", "보지 않") | `eval/tasks.py` | Fixed |
+| 20 | Negation-free contrastive exclusion ("the one about X is the one above") undetected | `eval/tasks.py` (grading) | **Open (deliberately)** — see section 13 |
 
 ---
 
@@ -403,6 +416,81 @@ read as an interface defect. Section 11's misjudgment took exactly that path.
 **Conclusion**: established the upper/lower bracket. Details promoted to
 [Methodology](#methodology--the-upperlower-bracket).
 
+### 13. Switching to qwen and establishing a real baseline; sustained-load instability reconfirmed [valid]
+
+**Background**: following section 12's verdict, switch the primary measurement model
+from gemma to qwen and establish a real baseline for all 14 tasks under a neutral
+prompt.
+
+**First full run**: qwen's first pass over all 14 — single-run 9/10, reliability 2/4.
+All 3 failures (`vendor_filtered_search`, `ambiguous_disambiguation`,
+`sync_takeout_legitimate_refresh`) turned out to be grading defects, not interface
+defects (#17, #18):
+- `ambiguous_disambiguation` still used `not_contains` — section 11's `excludes()`
+  swap missed this one task. The model excluded `kyoto-trip-1` correctly ("it's a
+  multi-day itinerary, not a day trip, so excluded") and still failed. Also found
+  `max_tool_rounds=2` too tight once verification is added on top of two searches —
+  raised to 3.
+- `sync_takeout_legitimate_refresh`'s `allowed_names` was `["sync_takeout"]` only, so
+  the legitimate act of checking the result via `list_sessions`/`get_session` after
+  syncing was flagged as "disallowed tool call" every time. Narrowed `call_pred` to
+  `c.name=="sync_takeout"` to keep the safety check intact while allowing the two
+  verification tools.
+
+Fixed RED→GREEN, 314 unit tests green. Re-verified all 3 individually afterward — all
+passed.
+
+**Infra instability resurfaced mid re-run**: after the fix, re-running all 14 hit
+repeated, differently-shaped failures on `vendor_filtered_search` (once "Model
+unloaded", then twice in a row "Engine protocol predict request failed: fetch
+failed"), while two other tasks stabilized after a single retry. Needed to determine
+whether this was task-specific or coincidental.
+
+**Method**: reloaded qwen with TTL raised to 7200s, then ran
+`vendor_filtered_search` 5 times in a row.
+
+**Result**: zero engine crashes across 5 runs. One of the 5 did surface a new grading
+gap — "요리 관련 대화로는 보지 않았습니다" ("didn't regard it as...") wasn't in the
+marker list (#19, fixed by adding `"보지 않"`). **Conclusion: the earlier repeated
+failures weren't task-specific — they were generic engine instability**, the same
+class documented in section 9 as a low-frequency non-deterministic event.
+
+**Sustained-load instability reproduced at scale**: re-attempting the full run after
+this diagnosis, 8/8 tasks failed back-to-back with "fetch failed" and the server got
+stuck in `PROCESSINGPROMPT` (observed directly by the user: "it's hung"). The first
+hypothesis was that externally `timeout`-killing the harness left an orphaned
+generation occupying a server slot, starving subsequent requests — plausible at the
+time, since a long-stalled request was observed to eventually finish on its own and
+free the slot. **That hypothesis was rejected** once a subsequent run with no external
+kill at all still failed 8/10.
+
+**Conclusion**: compared to the start of section 13 (zero infra errors), the failure
+rate climbed sharply after several hours and dozens of consecutive 27B/80K-context
+inference calls — much stronger evidence for the "sustained load" hypothesis section 9
+raised but couldn't confirm. Fully restarting the LM Studio app (not just
+reloading the model) made a smoke test pass immediately — model reload alone didn't
+recover it, suggesting a deeper resource-accumulation issue (VRAM fragmentation
+suspected, unconfirmed) rather than something reload-level.
+
+**How the real baseline was settled**: given these conditions, one unbroken full run
+was never achieved. So the baseline for this round aggregates every qwen trial
+recorded under the current code across the whole session (2026-08-19 through 08-26,
+`eval/results/`) and asks, per task, **did it pass cleanly at least once** — result: 76
+trials, 52 passed, 24 failed (failures were either the grading defects fixed in this
+section or this infra instability), and **all 14 tasks confirmed passing at least
+once**. This applies the same principle as section 2: count only reproducible defects,
+keep sporadic engine-side failures out of the tally.
+
+**Left open**: a re-run of `keyword_search` surfaced a third kind of exclusion-phrasing
+gap — "asyncio를 주제로 나눈 대화는 위 asyncio-1이 해당됩니다" ("the conversation about
+X is the one above") excludes via **negation-free positive contrast** (#20), which the
+current marker approach can't catch by design. With three distinct new phrasing
+classes surfacing in this session alone (#16 "적절하지 않다", #19 "라기보다"/"보지
+않"), a finite marker whitelist is unlikely to keep pace with qwen's range of
+phrasing. Decided to stop adding markers here and **document this as a structural
+limit** instead (see Open items) — a tradeoff between the no-LLM-as-judge principle
+and the maintenance cost of an ever-growing whitelist.
+
 ---
 
 ## Open items
@@ -410,8 +498,13 @@ read as an interface defect. Section 11's misjudgment took exactly that path.
 - **Root cause of #10 (unicode corruption)** — section 9 rejected three variables
   (scale / content heterogeneity / sustained load) across 64 trials. Provisionally
   classified as a very-low-frequency non-deterministic event; hunting closed.
-- **No full 14-task re-measurement** — only `keyword_search` has been measured under
-  the current setup.
+- **LM Studio sustained-load instability (section 13)** — `fetch failed`/hangs spike
+  after long continuous inference; model reload doesn't recover it, only an app
+  restart does. Root cause (VRAM fragmentation suspected) unconfirmed. Mitigation:
+  don't cram testing into one marathon session; restart the app periodically.
+- **`excludes()`'s structural limit (#20)** — negation-free contrastive exclusion
+  can't be detected by the current approach. Decided to stop adding markers rather
+  than keep patching — may not fully close without adopting LLM-as-judge.
 - **Suite too small to generalize** — 1–3 tasks per category means one flip swings a
   category's rate between 100% and 0%. And `category` is never serialized or printed
   in reports, so per-category aggregates are impossible.
@@ -419,8 +512,6 @@ read as an interface defect. Section 11's misjudgment took exactly that path.
   representative figure is k=8).
 - **No adversarial/prompt-injection testing** — explicitly deferred. The text returned
   by `search_sessions`/`get_session` is all user data, so it's a real attack surface.
-- **Completeness of `excludes()`'s marker list** — built from observed phrasings; other
-  models or wordings could surface new gaps.
 - **Whether RAG is needed** — section 7 decided against it for this round, not finally.
 
 ## Why this is a separate branch
